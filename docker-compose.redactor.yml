@@ -9,7 +9,7 @@
 
 services:
   redactor:
-    image: ghcr.io/praetor-llm/praetora-redactor:${PRAETORA_VERSION:-0.1.0-rc.1}
+    image: ghcr.io/praetor-llm/praetora-redactor:${PRAETORA_VERSION:-0.1.0-rc.2}
     environment:
       REDACTOR_TOKEN: ${REDACTOR_TOKEN:-local-dev-redactor-token}
     ports:

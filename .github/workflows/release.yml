@@ -71,16 +71,22 @@ jobs:
             fi
           done
 
+      # skopeo, not `docker push`: Docker may reuse a layer from an unrelated public ghcr.io package
+      # ("Mounted from ..."), and ghcr.io then answers "denied" for the finished image.
       - name: Push the tested images
         run: |
-          docker push "$IMAGE:$VERSION"
-          docker push "$REDACTOR_IMAGE:$VERSION"
+          push() {
+            docker save "$1:$VERSION" -o "$RUNNER_TEMP/image.tar"
+            skopeo copy --digestfile "$RUNNER_TEMP/$2.digest" "docker-archive:$RUNNER_TEMP/image.tar" "docker://$1:$VERSION"
+            rm "$RUNNER_TEMP/image.tar"
+          }
+          push "$IMAGE" main
+          push "$REDACTOR_IMAGE" redactor
 
       - name: Create the GitHub release with the image digests
         run: |
-          digest() { docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$1:$VERSION" | grep "^$1@"; }
-          main=$(digest "$IMAGE")
-          redactor=$(digest "$REDACTOR_IMAGE")
+          main="$IMAGE@$(cat "$RUNNER_TEMP/main.digest")"
+          redactor="$REDACTOR_IMAGE@$(cat "$RUNNER_TEMP/redactor.digest")"
           cat > "$RUNNER_TEMP/notes.md" <<EOF
           See the [changelog]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md)
           and the [upgrade guide]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/operations/upgrading.md).
