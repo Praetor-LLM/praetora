@@ -1,11 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { Writable } from 'node:stream';
 import pino from 'pino';
+import { pinoHttp } from 'pino-http';
 import { loadConfig } from '../../config/index.js';
 import { DrizzleQueryError } from 'drizzle-orm/errors';
 import { baseLoggerOptions, httpLoggerOptions } from './logger-options.js';
 
-function captureLogger() {
+function captureLogger(kind: 'pino' | 'pino-http' = 'pino') {
   const lines: string[] = [];
   const stream = new Writable({
     write(chunk: Buffer, _enc, done) {
@@ -13,7 +14,10 @@ function captureLogger() {
       done();
     },
   });
-  const logger = pino(baseLoggerOptions(loadConfig({ NODE_ENV: 'test', LOG_LEVEL: 'info' })), stream);
+  const config = loadConfig({ NODE_ENV: 'test', LOG_LEVEL: 'info' });
+  // The application logs through pino-http, which wraps the serializers.
+  const logger =
+    kind === 'pino' ? pino(baseLoggerOptions(config), stream) : pinoHttp(httpLoggerOptions(config), stream).logger;
   return { logger, output: () => lines.join('') };
 }
 
@@ -69,11 +73,11 @@ describe('logger options', () => {
   });
 
   // Database errors embed the failed statement and its bound parameters, which hold customer content.
-  describe('error serialization', () => {
+  describe.each(['pino', 'pino-http'] as const)('error serialization with %s', (kind) => {
     const content = 'CONFIDENTIAL-DOCUMENT-TEXT-MARKER';
 
     it('omits statement parameters from Drizzle query errors', () => {
-      const { logger, output } = captureLogger();
+      const { logger, output } = captureLogger(kind);
       const cause = Object.assign(new Error(`invalid input ${content}`), {
         code: '22P05',
         detail: `row ${content}`,
@@ -87,7 +91,7 @@ describe('logger options', () => {
     });
 
     it('omits row values from plain database errors', () => {
-      const { logger, output } = captureLogger();
+      const { logger, output } = captureLogger(kind);
       logger.error(
         {
           err: Object.assign(new Error('duplicate key'), {
@@ -106,7 +110,7 @@ describe('logger options', () => {
     });
 
     it('keeps message and stack for ordinary errors', () => {
-      const { logger, output } = captureLogger();
+      const { logger, output } = captureLogger(kind);
       logger.error({ err: new TypeError('something broke') }, 'x');
       expect(output()).toContain('something broke');
       expect(output()).toContain('TypeError');

@@ -1,8 +1,11 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.0
 
 First public release.
+
+If you ran a 0.1.0 release candidate, every console user must regenerate their recovery codes under
+**My security**: codes issued by a release candidate no longer work.
 
 For a fresh installation, start with the [local walkthrough](docs/local-walkthrough.md).
 

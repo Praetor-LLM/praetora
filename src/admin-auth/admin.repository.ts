@@ -284,24 +284,25 @@ export class AdminRepository {
 
   // ---- recovery codes -----------------------------------------------------------------------
 
-  async replaceRecoveryCodes(adminId: string, codes: readonly string[]): Promise<void> {
+  // Callers pass keyed hashes (AdminAuthService), never the codes.
+  async replaceRecoveryCodes(adminId: string, codeHashes: readonly string[]): Promise<void> {
     await this.db.transaction(async (tx) => {
       await tx.delete(adminRecoveryCodes).where(eq(adminRecoveryCodes.adminId, adminId));
-      if (codes.length > 0) {
-        await tx.insert(adminRecoveryCodes).values(codes.map((c) => ({ adminId, codeHash: sha256(c) })));
+      if (codeHashes.length > 0) {
+        await tx.insert(adminRecoveryCodes).values(codeHashes.map((codeHash) => ({ adminId, codeHash })));
       }
     });
   }
 
   // Marks a code used; true only for the first use of an unused code.
-  async consumeRecoveryCode(adminId: string, normalised: string): Promise<boolean> {
+  async consumeRecoveryCode(adminId: string, codeHash: string): Promise<boolean> {
     const rows = await this.db
       .update(adminRecoveryCodes)
       .set({ usedAt: new Date() })
       .where(
         and(
           eq(adminRecoveryCodes.adminId, adminId),
-          eq(adminRecoveryCodes.codeHash, sha256(normalised)),
+          eq(adminRecoveryCodes.codeHash, codeHash),
           isNull(adminRecoveryCodes.usedAt),
         ),
       )

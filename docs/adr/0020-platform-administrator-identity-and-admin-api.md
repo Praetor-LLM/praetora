@@ -44,7 +44,9 @@ Constraints:
    - It works with any authenticator app and needs no email, SMS or other provider.
    - Enrollment is forced at first sign-in, before anything else is reachable.
    - Replay is rejected: each 30-second step is accepted once, atomically.
-   - 10 single-use recovery codes are issued; only their SHA-256 hashes are stored.
+   - 10 single-use recovery codes are issued. Only an HMAC-SHA-256 of each is stored, under a key
+     derived from `ADMIN_ENCRYPTION_KEY` and bound to the account ID, so a copy of the database is
+     not enough to guess them.
    - TOTP seeds are encrypted with AES-256-GCM under `ADMIN_ENCRYPTION_KEY`, bound to the account
      ID. That key is required in production, and the development key is refused there.
 4. **Sessions:**

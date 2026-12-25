@@ -42,6 +42,11 @@ describe('extractHtml', () => {
     ]);
   });
 
+  it('escapes link text, so it cannot end the link early', () => {
+    const page = md('<p><a href="https://ok.example/">x\\](https://bad.example/) [y]</a></p>');
+    expect(page.text).toBe('[x\\\\\\](https://bad.example/) \\[y\\]](https://ok.example/)');
+  });
+
   it('writes plain text without Markdown marks or link targets', () => {
     const { text } = extractHtml(PAGE, url, { format: 'text', inlineLinks: true });
     expect(text).toContain('Desk Setup Guide\n\nA two-year warranty.\nBuilt in Oslo.');

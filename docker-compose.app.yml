@@ -11,7 +11,7 @@
 # Configuration comes from .env; the settings below only point the containers at each other.
 
 x-app: &app
-  image: ghcr.io/praetor-llm/praetora:${PRAETORA_VERSION:-0.1.0-rc.2}
+  image: ghcr.io/praetor-llm/praetora:${PRAETORA_VERSION:-0.1.0}
   env_file:
     - path: .env
       required: true

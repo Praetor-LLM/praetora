@@ -71,7 +71,7 @@ describe('ApiKeyRepository (PostgreSQL)', () => {
     expect(await repo.revoke(p2, key.keyId)).toBe(true);
     expect(await repo.revoke(p2, key.keyId)).toBe(true);
     const authenticator = new ApiKeyAuthenticator(new PostgresProductApiKeyStore(repo), config);
-    expect(await authenticator.authenticate(plaintext.replace('prt_dev_', 'prt_dev_'))).toBeUndefined();
+    expect(await authenticator.authenticate(plaintext)).toBeUndefined();
   });
 
   it('requires a product-level scope for management', async () => {

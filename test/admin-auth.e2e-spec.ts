@@ -1,5 +1,6 @@
 import { type NestFastifyApplication } from '@nestjs/platform-fastify';
 import request from 'supertest';
+import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AdminRepository, hashPassword, permissionsFor } from '../src/admin-auth/index.js';
 import { type AppConfig } from '../src/config/index.js';
@@ -91,6 +92,8 @@ describe('Admin authentication (e2e)', () => {
     for (const value of [temp, 'a much better passphrase', secret, recovery, recovery.replace('-', '')]) {
       expect(rows).not.toContain(value);
     }
+    // A plain hash of a recovery code could be guessed offline from a copy of the database.
+    expect(rows).not.toContain(createHash('sha256').update(recovery.replace('-', '')).digest('hex'));
     const token = String(again.cookie).split('=')[1]!;
     expect(rows).not.toContain(token);
   });
