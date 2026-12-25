@@ -53,7 +53,10 @@ function dbErrorInChain(err: unknown): DbErrorShape | undefined {
   return undefined;
 }
 
-export function serializeError(err: unknown): unknown {
+export function serializeError(input: unknown): unknown {
+  // pino-http serializes an error before it calls this function, and keeps the original in `raw`.
+  const raw = typeof input === 'object' && input !== null && 'raw' in input ? input.raw : undefined;
+  const err = raw instanceof Error ? raw : input;
   if (!(err instanceof Error)) return err;
   if (dbErrorInChain(err) === undefined) return stdSerializers.err(err);
   let code: string | undefined;

@@ -159,7 +159,8 @@ product's own trail as actor `admin:<username>`.
   - Unknown usernames behave the same way.
   - Behind a reverse proxy, set `TRUST_PROXY_HOPS` so the real client IP is used.
 - **Secrets at rest:** TOTP seeds are encrypted with AES-256-GCM under `ADMIN_ENCRYPTION_KEY`.
-  Recovery codes, session tokens and passwords are stored only as hashes.
+  Recovery codes, session tokens and passwords are stored only as hashes; recovery-code hashes are
+  keyed with a key derived from `ADMIN_ENCRYPTION_KEY`.
 - **Errors** never say whether a username exists or which factor failed.
 
 ## Recovery

@@ -13,6 +13,10 @@ Everything runs locally against the fake AI gateway, so no provider account is n
 > Start the API, worker and web console using [Installation](installation.md).
 > Use Bash in the repository root. Examples show selected response fields.
 > If you already created the owner, continue at [step 2](#step-2-register-a-product-and-a-customer).
+>
+> If you started the published images with the [README quick start](../../README.md#quick-start), the
+> console is at http://localhost:3000, and you replace `pnpm admin` in the commands below with
+> `docker compose -f docker-compose.yml -f docker-compose.app.yml exec api node dist/cli/admin.js`.
 
 ## Step 1: Create the first user
 

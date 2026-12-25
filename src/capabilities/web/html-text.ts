@@ -267,7 +267,7 @@ class Renderer {
       return;
     }
     const target = url.href.replace(/[()\s]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
-    this.line += `[${text.replace(/[[\]]/g, '\\$&')}](${target})`;
+    this.line += `[${text.replace(/[\\[\]]/g, '\\$&')}](${target})`;
   }
 
   private list(node: Element, ordered: boolean): void {

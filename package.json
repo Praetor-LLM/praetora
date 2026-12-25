@@ -1,6 +1,6 @@
 {
   "name": "praetor-llm",
-  "version": "0.1.0-rc.2",
+  "version": "0.1.0",
   "description": "Self-hosted, multi-tenant AI platform: one provider-neutral API for inference, prompts, retrieval, BYOK credentials, quotas and usage.",
   "private": true,
   "license": "Apache-2.0",

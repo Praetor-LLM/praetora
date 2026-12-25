@@ -52,6 +52,7 @@ export class AdminAuthService {
   private readonly cfg: AdminConfig;
   private readonly box: SecretBox;
   private readonly csrfKey: Buffer;
+  private readonly recoveryCodeKey: Buffer;
   private readonly ipLimiter: SlidingWindowLimiter;
   // Failures against usernames that do not exist are throttled like real accounts, so a lockout
   // response does not reveal which usernames exist.
@@ -65,9 +66,10 @@ export class AdminAuthService {
   ) {
     this.cfg = config.admin;
     this.box = new SecretBox(this.cfg.encryptionKey);
-    this.csrfKey = createHmac('sha256', Buffer.from(this.cfg.encryptionKey.reveal(), 'base64'))
-      .update('admin-csrf-v1')
-      .digest();
+    const derivedKey = (label: string) =>
+      createHmac('sha256', Buffer.from(this.cfg.encryptionKey.reveal(), 'base64')).update(label).digest();
+    this.csrfKey = derivedKey('admin-csrf-v1');
+    this.recoveryCodeKey = derivedKey('admin-recovery-code-v1');
     this.ipLimiter = new SlidingWindowLimiter(this.cfg.loginMaxPerIp, this.cfg.loginWindowMs);
     this.unknownUserLimiter = new SlidingWindowLimiter(this.cfg.lockoutThreshold - 1, this.cfg.lockoutMs);
     if (this.cfg.insecureDevelopmentKey && config.nodeEnv !== 'test') {
@@ -287,10 +289,28 @@ export class AdminAuthService {
     return this.openSession(admin, stage, client, null);
   }
 
+  // Recovery codes are short enough to guess offline from a plain hash. Keyed with a server key and
+  // bound to the account, a copy of the database alone does not reveal them.
+  private recoveryCodeHash(adminId: string, normalised: string): string {
+    return createHmac('sha256', this.recoveryCodeKey).update(`${adminId}:${normalised}`).digest('hex');
+  }
+
+  private async issueRecoveryCodes(adminId: string): Promise<string[]> {
+    const codes = generateRecoveryCodes();
+    await this.admins.replaceRecoveryCodes(
+      adminId,
+      codes.map((c) => this.recoveryCodeHash(adminId, normaliseRecoveryCode(c)!)),
+    );
+    return codes;
+  }
+
   private async checkSecondFactor(admin: StoredAdmin, factor: SecondFactor): Promise<boolean> {
     if ('recoveryCode' in factor) {
       const normalised = normaliseRecoveryCode(factor.recoveryCode);
-      return normalised !== undefined && this.admins.consumeRecoveryCode(admin.id, normalised);
+      return (
+        normalised !== undefined &&
+        this.admins.consumeRecoveryCode(admin.id, this.recoveryCodeHash(admin.id, normalised))
+      );
     }
     if (admin.totpSecret === null) return false;
     const step = verifyTotp(this.box.open(admin.totpSecret, admin.id), factor.code, admin.totpLastStep);
@@ -368,11 +388,7 @@ export class AdminAuthService {
       totpLastStep: step,
       lastLoginAt: new Date(),
     }))!;
-    const recoveryCodes = generateRecoveryCodes();
-    await this.admins.replaceRecoveryCodes(
-      admin.id,
-      recoveryCodes.map((c) => normaliseRecoveryCode(c)!),
-    );
+    const recoveryCodes = await this.issueRecoveryCodes(admin.id);
     await this.admins.clearFailures(admin.id);
     await this.audit(admin, client, 'admin.mfa_enrolled', 'success');
     const result = await this.rotate(principal, updated, 'active', client, new Date());
@@ -393,11 +409,7 @@ export class AdminAuthService {
   }
 
   async regenerateRecoveryCodes(principal: AdminPrincipal, client: ClientInfo): Promise<string[]> {
-    const codes = generateRecoveryCodes();
-    await this.admins.replaceRecoveryCodes(
-      principal.admin.id,
-      codes.map((c) => normaliseRecoveryCode(c)!),
-    );
+    const codes = await this.issueRecoveryCodes(principal.admin.id);
     await this.audit(principal.admin, client, 'admin.recovery_codes_regenerated', 'success');
     return codes;
   }

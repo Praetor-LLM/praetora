@@ -38,7 +38,7 @@ import {
   type QuotaRow,
 } from '../usage/index.js';
 
-const MAX_SERIALIZATION_RETRIES = 5;
+const MAX_CONFLICT_RETRIES = 5;
 
 // Compiles a product's control-plane configuration into policy snapshots (ADR 0023,
 // docs/contracts/policy-snapshots.md): one document per API key and one per product/customer
@@ -141,7 +141,7 @@ export class SnapshotCompiler {
         );
         break;
       } catch (err: unknown) {
-        if (!isSerializationFailure(err) || attempt >= MAX_SERIALIZATION_RETRIES) throw err;
+        if (!isConcurrentCompile(err) || attempt >= MAX_CONFLICT_RETRIES) throw err;
       }
     }
     await this.connection
@@ -350,9 +350,12 @@ function promptDocument(version: StoredPromptVersion): SnapshotPrompt {
   };
 }
 
-function isSerializationFailure(err: unknown): boolean {
+// A serialization failure, or another process (API, worker) writing the first snapshots of the same
+// product at the same time: neither transaction sees rows to delete, so the second insert collides.
+function isConcurrentCompile(err: unknown): boolean {
   for (let e: unknown = err; e !== undefined && e !== null; e = (e as { cause?: unknown }).cause) {
-    if ((e as { code?: unknown }).code === '40001') return true;
+    const { code, constraint } = e as { code?: unknown; constraint?: unknown };
+    if (code === '40001' || (code === '23505' && constraint === 'policy_snapshots_pk')) return true;
   }
   return false;
 }
