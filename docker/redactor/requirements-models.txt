@@ -1,0 +1,6 @@
+# spaCy pipelines, both MIT licensed (explosion/spacy-models release 3.8.0; licence read from the
+# package metadata 2026-12-20). English uses the large model, as Presidio's default does; German the
+# medium one. The es/fr/it/pt pipelines are not shipped: GPL-3.0, LGPL-LR, CC BY-NC-SA 3.0 and
+# CC BY-SA 4.0 respectively (ADR 0029).
+en_core_web_lg @ https://github.com/explosion/spacy-models/releases/download/en_core_web_lg-3.8.0/en_core_web_lg-3.8.0-py3-none-any.whl
+de_core_news_md @ https://github.com/explosion/spacy-models/releases/download/de_core_news_md-3.8.0/de_core_news_md-3.8.0-py3-none-any.whl

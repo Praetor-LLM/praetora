@@ -1,0 +1,14 @@
+node_modules
+**/dist
+coverage
+.git
+.env
+.env.*
+!.env.example
+.agents
+.claude
+.cursor
+docs/oss
+test
+scripts
+*.log

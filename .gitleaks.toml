@@ -1,0 +1,12 @@
+# gitleaks configuration (CI secret scan). Extends the default rules; the allowlist only
+# covers obviously fake test fixtures and local-development placeholders.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Fake test values and local-only placeholders"
+regexes = [
+  '''sk-test-fake-[A-Za-z0-9-]*''',
+  '''pk-test-fake-[A-Za-z0-9-]*''',
+  '''local-dev-only''',
+]

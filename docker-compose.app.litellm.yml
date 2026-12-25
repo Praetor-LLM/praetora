@@ -1,0 +1,16 @@
+# Connects the app to the LiteLLM proxy: the API and worker wait until its keys exist. Use it whenever
+# docker-compose.app.yml and docker-compose.litellm.yml run together:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.litellm.yml \
+#     -f docker-compose.app.yml -f docker-compose.app.litellm.yml up -d --wait
+#
+# Set AI_GATEWAY=litellm and the LITELLM_* keys in .env first (docs/getting-started/installation.md).
+services:
+  api:
+    depends_on:
+      litellm-bootstrap:
+        condition: service_completed_successfully
+  worker:
+    depends_on:
+      litellm-bootstrap:
+        condition: service_completed_successfully

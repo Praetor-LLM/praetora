@@ -1,0 +1,96 @@
+// Public, provider-neutral AI contracts. Other modules (gateway adapters, capabilities) import
+// contracts from here; services and controllers are exported from src/ai/index.ts.
+export {
+  type CapabilityDefinition,
+  type CapabilityOperation,
+  type CapabilityStatus,
+  type CapabilitySummary,
+  type EndpointCapability,
+  type EndpointOperation,
+} from './capabilities.js';
+export {
+  AI_ERROR_CODES,
+  AiError,
+  type AiErrorDetail,
+  type AiErrorCode,
+  aiErrorFromHttpStatus,
+  type AiErrorOptions,
+  parseRetryAfter,
+  safeAiMessage,
+  toAiError,
+} from './errors.js';
+export {
+  type AICredentialRef,
+  type AIModel,
+  type CredentialMode,
+  type GatewayRoute,
+  MODEL_ID_PATTERN,
+  type ModelCapability,
+  type ModelParameter,
+  REASONING_EFFORTS,
+  type ReasoningEffort,
+} from './models.js';
+export {
+  type AIRequest,
+  aiRequestSchema,
+  CAPABILITY_ID_PATTERN,
+  type ChatMessage,
+  type ContentPart,
+  contentPartSchema,
+  DOCUMENT_MEDIA_TYPES,
+  IMAGE_MEDIA_TYPES,
+  inputModalities,
+  MAX_BINARY_PARTS,
+  MAX_PART_BASE64_CHARS,
+  type RequestMessage,
+  requestMessageSchema,
+  textChars,
+  type PromptReference,
+  PROMPT_NAME_PATTERN,
+  promptReferenceSchema,
+  chatMessageSchema,
+  type ResponseFormat,
+  responseFormatSchema,
+  type TextEmbedInput,
+  textEmbedInputSchema,
+  type TextGenerateInput,
+  textGenerateInputSchema,
+} from './request.js';
+export {
+  type AIOutput,
+  type AIResponse,
+  type FinishReason,
+  normalizeFinishReason,
+  type ProviderAttemptSummary,
+} from './response.js';
+export {
+  InvalidOutputSchemaError,
+  matchesOutputSchema,
+  MAX_OUTPUT_SCHEMA_BYTES,
+  outputValidator,
+} from './structured-output.js';
+export {
+  CUSTOM_PATTERN_NAME,
+  type CustomPattern,
+  customPatternSchema,
+  DEFAULT_REDACTION_ENTITIES,
+  DEFAULT_REDACTION_POLICY,
+  PLACEHOLDER_PATTERN,
+  REDACTION_DOCUMENT_MODES,
+  REDACTION_ENTITY_TYPES,
+  REDACTION_LANGUAGES,
+  REDACTION_POLICY_MODES,
+  type RedactionDocumentMode,
+  type RedactionEntityType,
+  redactionEntitySchema,
+  type RedactionLanguage,
+  type RedactionPolicy,
+  type RedactionPolicyMode,
+  redactionPolicySchema,
+  type RedactionRequest,
+  redactionRequestSchema,
+  type RedactionSummary,
+  RULE_ENTITY_TYPES,
+} from './redaction.js';
+export { type AIUsage, normalizeUsage, type RawUsage, UNAVAILABLE_USAGE, type UsageSource } from './usage.js';
+export { PROMPT_PLACEHOLDER, type PromptMessage, type PromptVariable, renderMessages } from './prompt-render.js';

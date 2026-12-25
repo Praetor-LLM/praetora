@@ -1,0 +1,10 @@
+# Builds Praetor LLM from this checkout instead of using the published image. Add it after
+# docker-compose.app.yml (pnpm stack:up).
+x-local: &local
+  build: .
+  image: praetor-llm:local
+
+services:
+  migrate: *local
+  api: *local
+  worker: *local

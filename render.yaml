@@ -1,0 +1,163 @@
+# Example Render Blueprint, one way to deploy the platform (ADR 0012, docs/operations/deployment.md).
+# Region and plans are placeholders: choose your own. Secrets are `sync: false`: Render
+# prompts for them at creation and they are never stored in this file. Verify field names against
+# the current Render Blueprint reference before the first deploy.
+databases:
+  - name: praetor-db
+    databaseName: praetor
+    user: praetor_owner
+    postgresMajorVersion: '16'
+    plan: basic-1gb
+    region: frankfurt
+    ipAllowList: []
+  # LiteLLM's own database (ADR 0024): its models, encrypted customer provider keys and spend
+  # counts. It may instead be a separate database and user on the same instance.
+  - name: praetor-litellm-db
+    databaseName: litellm
+    user: litellm
+    postgresMajorVersion: '16'
+    plan: basic-256mb
+    region: frankfurt
+    ipAllowList: []
+
+services:
+  - type: web
+    name: praetor-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    region: frankfurt
+    plan: starter
+    healthCheckPath: /health/ready
+    # Applies migrations with the owner role before each deploy goes live.
+    preDeployCommand: node dist/database/migrate.js
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PLATFORM_ENVIRONMENT
+        value: prod
+      - key: MIGRATION_DATABASE_URL
+        fromDatabase:
+          name: praetor-db
+          property: connectionString
+      # Least-privilege runtime role (create it once: docs/operations/deployment.md).
+      - key: DATABASE_URL
+        sync: false
+      # litellm (docs/litellm-adapter.md) or portkey (docs/portkey-adapter.md).
+      - key: AI_GATEWAY
+        value: litellm
+      # http://<praetor-litellm internal host>:4000 on Render's private network (docs/litellm-adapter.md).
+      - key: LITELLM_BASE_URL
+        sync: false
+      - key: LITELLM_INFERENCE_API_KEY
+        sync: false
+      - key: LITELLM_PROVISIONING_API_KEY
+        sync: false
+      - key: PORTKEY_INFERENCE_API_KEY
+        sync: false
+      - key: PORTKEY_PROVISIONING_API_KEY
+        sync: false
+      - key: PORTKEY_WORKSPACE_ID
+        sync: false
+      - key: OTEL_EXPORTER_OTLP_ENDPOINT
+        sync: false
+      - key: OTEL_EXPORTER_OTLP_HEADERS
+        sync: false
+      - key: JOBS_RUN_IN_API
+        value: 'false'
+      # PII redactor sidecar (ADR 0029, docs/redaction.md):
+      # http://<praetor-redactor internal host>:8080 on Render's private network.
+      - key: REDACTOR_URL
+        sync: false
+      # Shared with praetor-redactor's REDACTOR_TOKEN: openssl rand -hex 32
+      - key: REDACTOR_TOKEN
+        sync: false
+      # Platform administrators (ADR 0020): 32 random bytes, base64 (openssl rand -base64 32).
+      - key: ADMIN_ENCRYPTION_KEY
+        sync: false
+      # Reverse proxies in front of the service; confirm for the Render setup (docs/operations).
+      - key: TRUST_PROXY_HOPS
+        sync: false
+
+  - type: worker
+    name: praetor-worker
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerCommand: node dist/worker.js
+    region: frankfurt
+    plan: starter
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PLATFORM_ENVIRONMENT
+        value: prod
+      - key: DATABASE_URL
+        sync: false
+      # litellm (docs/litellm-adapter.md) or portkey (docs/portkey-adapter.md).
+      - key: AI_GATEWAY
+        value: litellm
+      # http://<praetor-litellm internal host>:4000 on Render's private network (docs/litellm-adapter.md).
+      - key: LITELLM_BASE_URL
+        sync: false
+      - key: LITELLM_INFERENCE_API_KEY
+        sync: false
+      - key: LITELLM_PROVISIONING_API_KEY
+        sync: false
+      - key: PORTKEY_INFERENCE_API_KEY
+        sync: false
+      - key: PORTKEY_PROVISIONING_API_KEY
+        sync: false
+      - key: PORTKEY_WORKSPACE_ID
+        sync: false
+      - key: OTEL_EXPORTER_OTLP_ENDPOINT
+        sync: false
+      - key: OTEL_EXPORTER_OTLP_HEADERS
+        sync: false
+
+  # Self-hosted LiteLLM proxy (ADR 0024, docs/litellm-adapter.md). A private service: reachable only
+  # from praetor-api and praetor-worker on Render's private network, never from the internet.
+  # Single instance (no Redis). Holds no provider keys of its own.
+  - type: pserv
+    name: praetor-litellm
+    runtime: docker
+    dockerfilePath: ./docker/litellm/Dockerfile
+    dockerContext: ./docker/litellm
+    region: frankfurt
+    plan: starter
+    numInstances: 1
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: praetor-litellm-db
+          property: connectionString
+      # Root admin key, used only for setup. "sk-" + random: sk-$(openssl rand -hex 32)
+      - key: LITELLM_MASTER_KEY
+        sync: false
+      # Encrypts stored provider keys. Never change it after the first key is stored.
+      - key: LITELLM_SALT_KEY
+        sync: false
+      - key: STORE_MODEL_IN_DB
+        value: 'True'
+      - key: DISABLE_ADMIN_UI
+        value: 'True'
+      - key: PORT
+        value: '4000'
+
+  # PII redactor sidecar (ADR 0029, docs/redaction.md): Presidio + Tesseract. A private service:
+  # reachable only from praetor-api on Render's private network. Stateless: stores and logs no
+  # request content. Memory: the spaCy models load at start; see docs/redaction.md for sizing.
+  - type: pserv
+    name: praetor-redactor
+    runtime: docker
+    dockerfilePath: ./docker/redactor/Dockerfile
+    dockerContext: ./docker/redactor
+    region: frankfurt
+    plan: standard
+    numInstances: 1
+    envVars:
+      # Same value as praetor-api's REDACTOR_TOKEN.
+      - key: REDACTOR_TOKEN
+        sync: false
+      - key: PORT
+        value: '8080'
+      - key: WEB_CONCURRENCY
+        value: '1'

@@ -1,0 +1,28 @@
+# PII redactor sidecar for Praetor LLM (ADR 0029, docs/redaction.md). Local development only.
+#
+# It uses the published image and needs about 2 GB of memory. With the other files, `-f` adds it
+# to the stack; set REDACTOR_URL=http://redactor:8080 in .env.
+#
+# Contributors: `pnpm redactor:up` builds docker/redactor instead (docker-compose.redactor.build.yml)
+# and starts only the redactor, on http://localhost:8080. Set REDACTOR_URL to that address.
+# In both cases REDACTOR_TOKEN in .env must match the value below.
+
+services:
+  redactor:
+    image: ghcr.io/praetor-llm/praetora-redactor:${PRAETORA_VERSION:-0.1.0-rc.1}
+    environment:
+      REDACTOR_TOKEN: ${REDACTOR_TOKEN:-local-dev-redactor-token}
+    ports:
+      # Loopback only: the sidecar is for this machine, never the network.
+      - '127.0.0.1:8080:8080'
+    healthcheck:
+      test: ['CMD', 'python', '-c', "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 60
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped

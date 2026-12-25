@@ -1,0 +1,1564 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Praetor LLM data plane",
+    "version": "1",
+    "description": "The live AI path (/v1/ai/*). Products authenticate with a platform API key; tenant identity comes only from the key, and the optional tenant headers are claims validated against it. Errors use one envelope and stable codes. Format and versioning rules: ADR 0023."
+  },
+  "servers": [
+    {
+      "url": "/v1"
+    }
+  ],
+  "security": [
+    {
+      "PlatformApiKey": []
+    }
+  ],
+  "paths": {
+    "/ai/invoke": {
+      "post": {
+        "operationId": "invoke",
+        "summary": "Run a capability and return the whole result",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CustomerTenant"
+          },
+          {
+            "$ref": "#/components/parameters/ResourceType"
+          },
+          {
+            "$ref": "#/components/parameters/ResourceId"
+          },
+          {
+            "$ref": "#/components/parameters/Actor"
+          },
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AIRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Normalized result with usage and attempts",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "server-timing": {
+                "$ref": "#/components/headers/ServerTiming"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AIResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: ai_validation, bad_request, validation_failed",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error: unauthenticated",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error: ai_policy_denied, insufficient_scope, tenant_context_denied",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Error: ai_cancelled",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error: ai_duplicate_request",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Error: payload_too_large",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Error: unsupported_media_type",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error: ai_credential_unavailable, ai_invalid_credential, ai_redaction_unsupported",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error: ai_quota_exceeded, ai_rate_limited",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "retry-after": {
+                "$ref": "#/components/headers/RetryAfter"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error: ai_unknown, internal_error",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Error: ai_output_invalid, ai_output_truncated, ai_provider_permanent, ai_provider_transient",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error: ai_redaction_failed, service_unavailable",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "retry-after": {
+                "$ref": "#/components/headers/RetryAfter"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Error: ai_timeout",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ai/stream": {
+      "post": {
+        "operationId": "stream",
+        "summary": "Run a chat capability and stream the output as server-sent events",
+        "description": "Chat capabilities without structured output. Failures before the first event are JSON errors with the status of their code. After `start`, the stream ends with exactly one `done` or `error` event; retries and fallbacks happen only before the first delta. Each event is `event: <type>\\ndata: <one-line JSON>\\n\\n`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CustomerTenant"
+          },
+          {
+            "$ref": "#/components/parameters/ResourceType"
+          },
+          {
+            "$ref": "#/components/parameters/ResourceId"
+          },
+          {
+            "$ref": "#/components/parameters/Actor"
+          },
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AIRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "text/event-stream of StreamEvent: start, delta*, then done or error",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "server-timing": {
+                "$ref": "#/components/headers/ServerTiming"
+              },
+              "cache-control": {
+                "description": "Always `no-cache, no-transform`.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamEvent"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: ai_validation, bad_request, validation_failed",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error: unauthenticated",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error: ai_policy_denied, insufficient_scope, tenant_context_denied",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Error: ai_cancelled",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error: ai_duplicate_request",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Error: payload_too_large",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Error: unsupported_media_type",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error: ai_credential_unavailable, ai_invalid_credential, ai_redaction_unsupported",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error: ai_quota_exceeded, ai_rate_limited",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "retry-after": {
+                "$ref": "#/components/headers/RetryAfter"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error: ai_unknown, internal_error",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Error: ai_output_invalid, ai_output_truncated, ai_provider_permanent, ai_provider_transient",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error: ai_redaction_failed, service_unavailable",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "retry-after": {
+                "$ref": "#/components/headers/RetryAfter"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Error: ai_timeout",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "PlatformApiKey": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "prt_<environment>_<keyId>_<secret>",
+        "description": "Authorization: Bearer <key>, matching ^prt_[a-z0-9-]{1,32}_[0-9a-f]{24}_[0-9a-f]{64}$. keyId is 24 hex characters; the secret is 64 hex characters, stored only as its SHA-256 (hex) and compared in constant time. A key works only in the environment it was issued for."
+      }
+    },
+    "parameters": {
+      "CustomerTenant": {
+        "name": "x-customer-tenant-id",
+        "in": "header",
+        "description": "Customer tenant the request acts for. A claim: checked against the key and stored tenants.",
+        "schema": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+        }
+      },
+      "ResourceType": {
+        "name": "x-resource-type",
+        "in": "header",
+        "description": "Resource scope type; sent together with x-resource-id. A claim checked against the key.",
+        "schema": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,63}$"
+        }
+      },
+      "ResourceId": {
+        "name": "x-resource-id",
+        "in": "header",
+        "description": "Resource scope ID; sent together with x-resource-type.",
+        "schema": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+        }
+      },
+      "Actor": {
+        "name": "x-actor-id",
+        "in": "header",
+        "description": "End user or system acting, for attribution only. Never used for authorization.",
+        "schema": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+        }
+      },
+      "RequestId": {
+        "name": "x-request-id",
+        "in": "header",
+        "description": "Caller correlation ID; echoed back and in every error. Generated when absent or invalid.",
+        "schema": {
+          "type": "string",
+          "maxLength": 128
+        }
+      }
+    },
+    "headers": {
+      "RequestId": {
+        "description": "Correlation ID of this request (the caller’s, or generated).",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "ServerTiming": {
+        "description": "W3C Server-Timing with stage durations (auth, snapshot, quota, dispatch, redaction, gateway, backoff, usage) and `overhead` (wall time minus gateway wait, redaction and retry backoff), in milliseconds.",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "RetryAfter": {
+        "description": "Seconds to wait before retrying (also `error.retryAfterMs`).",
+        "schema": {
+          "type": "integer"
+        }
+      }
+    },
+    "schemas": {
+      "AIRequest": {
+        "type": "object",
+        "properties": {
+          "capability": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*(\\.[a-z][a-z0-9_]*)+$"
+          },
+          "capabilityVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "model": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,31}\\/[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+          },
+          "input": {},
+          "prompt": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_.-]{0,63}$"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "variables": {
+                "default": {},
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                },
+                "additionalProperties": {
+                  "type": "string",
+                  "maxLength": 200000
+                }
+              }
+            },
+            "required": [
+              "name",
+              "version"
+            ],
+            "additionalProperties": false
+          },
+          "responseFormat": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "text"
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "json_schema"
+                  },
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                  },
+                  "schema": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "type",
+                  "name",
+                  "schema"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "dataClass": {
+            "type": "string",
+            "const": "personal"
+          },
+          "redaction": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "default": true,
+                "type": "boolean"
+              },
+              "entities": {
+                "minItems": 1,
+                "maxItems": 64,
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "PERSON",
+                        "LOCATION",
+                        "ORGANIZATION",
+                        "NATIONALITY",
+                        "DATE_TIME",
+                        "EMAIL",
+                        "PHONE",
+                        "PAYMENT_CARD",
+                        "IBAN",
+                        "BANK_ACCOUNT",
+                        "IP_ADDRESS",
+                        "URL",
+                        "CRYPTO_WALLET",
+                        "NATIONAL_ID",
+                        "PASSPORT_NUMBER",
+                        "DRIVER_LICENSE",
+                        "TAX_ID",
+                        "MEDICAL_ID",
+                        "PASSPORT_MRZ",
+                        "DOCUMENT_NUMBER"
+                      ]
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^CUSTOM_[A-Z][A-Z0-9_]{0,31}$"
+                    }
+                  ]
+                }
+              },
+              "language": {
+                "type": "string",
+                "enum": [
+                  "en",
+                  "de"
+                ]
+              },
+              "documentMode": {
+                "type": "string",
+                "enum": [
+                  "text",
+                  "image"
+                ]
+              },
+              "restore": {
+                "default": false,
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 300000
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+          },
+          "metadata": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_.]{0,63}$"
+            },
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        },
+        "required": [
+          "capability"
+        ],
+        "additionalProperties": false
+      },
+      "TextGenerateInput": {
+        "type": "object",
+        "properties": {
+          "messages": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "system",
+                    "user",
+                    "assistant"
+                  ]
+                },
+                "content": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200000
+                    },
+                    {
+                      "minItems": 1,
+                      "maxItems": 20,
+                      "type": "array",
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "const": "text"
+                              },
+                              "text": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200000
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "text"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "const": "image"
+                              },
+                              "mediaType": {
+                                "type": "string",
+                                "enum": [
+                                  "image/png",
+                                  "image/jpeg",
+                                  "image/webp",
+                                  "image/gif"
+                                ]
+                              },
+                              "data": {
+                                "type": "string",
+                                "minLength": 4,
+                                "maxLength": 20000000,
+                                "pattern": "^[A-Za-z0-9+/]+={0,2}$"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "mediaType",
+                              "data"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "const": "document"
+                              },
+                              "mediaType": {
+                                "type": "string",
+                                "enum": [
+                                  "application/pdf"
+                                ]
+                              },
+                              "data": {
+                                "type": "string",
+                                "minLength": 4,
+                                "maxLength": 20000000,
+                                "pattern": "^[A-Za-z0-9+/]+={0,2}$"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "mediaType",
+                              "data"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "role",
+                "content"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "maxOutputTokens": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64000
+          },
+          "temperature": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2
+          },
+          "reasoning": {
+            "type": "object",
+            "properties": {
+              "effort": {
+                "type": "string",
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ]
+              }
+            },
+            "required": [
+              "effort"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "messages"
+        ],
+        "additionalProperties": false
+      },
+      "TextEmbedInput": {
+        "type": "object",
+        "properties": {
+          "texts": {
+            "minItems": 1,
+            "maxItems": 256,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32000
+            }
+          }
+        },
+        "required": [
+          "texts"
+        ],
+        "additionalProperties": false
+      },
+      "Usage": {
+        "type": "object",
+        "required": [
+          "source"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "enum": [
+              "provider_reported",
+              "gateway_reported",
+              "platform_estimate",
+              "unavailable"
+            ]
+          },
+          "inputTokens": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "outputTokens": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "totalTokens": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cachedInputTokens": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "reasoningTokens": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "ProviderAttempt": {
+        "type": "object",
+        "required": [
+          "attemptNumber",
+          "modelId",
+          "outcome",
+          "durationMs",
+          "usage"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "attemptNumber": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "modelId": {
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "success",
+              "validation",
+              "policy_denied",
+              "invalid_credential",
+              "credential_unavailable",
+              "rate_limited",
+              "timeout",
+              "provider_transient",
+              "provider_permanent",
+              "output_invalid",
+              "output_truncated",
+              "cancelled",
+              "quota_exceeded",
+              "duplicate_request",
+              "redaction_unsupported",
+              "redaction_failed",
+              "unknown"
+            ]
+          },
+          "durationMs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "usage": {
+            "$ref": "#/components/schemas/Usage"
+          },
+          "providerRequestId": {
+            "type": "string"
+          }
+        }
+      },
+      "AIOutput": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "text"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "text"
+              },
+              "text": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "json"
+              },
+              "value": {}
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "dimensions",
+              "vectors"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "embeddings"
+              },
+              "dimensions": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "vectors": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "AIResponse": {
+        "type": "object",
+        "required": [
+          "requestId",
+          "correlationId",
+          "capability",
+          "model",
+          "output",
+          "truncated",
+          "usage",
+          "attempts"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "correlationId": {
+            "type": "string"
+          },
+          "capability": {
+            "type": "object",
+            "required": [
+              "id",
+              "version"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          },
+          "model": {
+            "type": "object",
+            "required": [
+              "id",
+              "provider"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "provider": {
+                "type": "string"
+              }
+            }
+          },
+          "prompt": {
+            "type": "object",
+            "required": [
+              "name",
+              "version"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          },
+          "output": {
+            "$ref": "#/components/schemas/AIOutput"
+          },
+          "finishReason": {
+            "type": "string",
+            "enum": [
+              "stop",
+              "length",
+              "other"
+            ]
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "usage": {
+            "$ref": "#/components/schemas/Usage"
+          },
+          "attempts": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/ProviderAttempt"
+            }
+          },
+          "redaction": {
+            "$ref": "#/components/schemas/RedactionSummary"
+          }
+        }
+      },
+      "RedactionSummary": {
+        "description": "Present when PII was redacted before the gateway (ADR 0029). Counts by entity type only: never values, positions or placeholders.",
+        "type": "object",
+        "required": [
+          "applied",
+          "engine",
+          "language",
+          "entities"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "applied": {
+            "const": true
+          },
+          "engine": {
+            "type": "string",
+            "enum": [
+              "full",
+              "rules"
+            ]
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "de"
+            ]
+          },
+          "documentMode": {
+            "type": "string",
+            "enum": [
+              "text",
+              "image"
+            ]
+          },
+          "entities": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "restored": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unresolved": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "ErrorEnvelope": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": [
+              "code",
+              "message",
+              "correlationId"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "enum": [
+                  "ai_validation",
+                  "bad_request",
+                  "validation_failed",
+                  "unauthenticated",
+                  "ai_policy_denied",
+                  "insufficient_scope",
+                  "tenant_context_denied",
+                  "ai_cancelled",
+                  "ai_duplicate_request",
+                  "payload_too_large",
+                  "unsupported_media_type",
+                  "ai_credential_unavailable",
+                  "ai_invalid_credential",
+                  "ai_redaction_unsupported",
+                  "ai_quota_exceeded",
+                  "ai_rate_limited",
+                  "ai_unknown",
+                  "internal_error",
+                  "ai_output_invalid",
+                  "ai_output_truncated",
+                  "ai_provider_permanent",
+                  "ai_provider_transient",
+                  "ai_redaction_failed",
+                  "service_unavailable",
+                  "ai_timeout"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "correlationId": {
+                "type": "string"
+              },
+              "retryable": {
+                "type": "boolean"
+              },
+              "retryAfterMs": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "detail": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "client_timeout",
+                      "provider_timeout"
+                    ]
+                  },
+                  "providerStatus": {
+                    "type": "integer",
+                    "minimum": 400,
+                    "maximum": 599
+                  }
+                }
+              },
+              "details": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "path",
+                    "message"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "StreamEvent": {
+        "description": "Stream event format version 1: the SSE `event` name is `type`; `data` is the JSON object without `type`.",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/StreamStart"
+          },
+          {
+            "$ref": "#/components/schemas/StreamDelta"
+          },
+          {
+            "$ref": "#/components/schemas/StreamDone"
+          },
+          {
+            "$ref": "#/components/schemas/StreamError"
+          }
+        ]
+      },
+      "StreamStart": {
+        "type": "object",
+        "required": [
+          "type",
+          "v",
+          "requestId",
+          "correlationId",
+          "capability",
+          "model"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "const": "start"
+          },
+          "v": {
+            "const": 1
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "correlationId": {
+            "type": "string"
+          },
+          "capability": {
+            "type": "object",
+            "required": [
+              "id",
+              "version"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          },
+          "model": {
+            "type": "object",
+            "required": [
+              "id",
+              "provider"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "provider": {
+                "type": "string"
+              }
+            }
+          },
+          "prompt": {
+            "type": "object",
+            "required": [
+              "name",
+              "version"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        }
+      },
+      "StreamDelta": {
+        "type": "object",
+        "required": [
+          "type",
+          "text"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "const": "delta"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "StreamDone": {
+        "type": "object",
+        "required": [
+          "type",
+          "usage",
+          "attempts"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "const": "done"
+          },
+          "usage": {
+            "$ref": "#/components/schemas/Usage"
+          },
+          "attempts": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/ProviderAttempt"
+            }
+          },
+          "redaction": {
+            "$ref": "#/components/schemas/RedactionSummary"
+          }
+        }
+      },
+      "StreamError": {
+        "type": "object",
+        "required": [
+          "type",
+          "error"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "const": "error"
+          },
+          "error": {
+            "type": "object",
+            "required": [
+              "code",
+              "message",
+              "retryable",
+              "correlationId"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "enum": [
+                  "ai_validation",
+                  "ai_policy_denied",
+                  "ai_cancelled",
+                  "ai_duplicate_request",
+                  "ai_credential_unavailable",
+                  "ai_invalid_credential",
+                  "ai_redaction_unsupported",
+                  "ai_quota_exceeded",
+                  "ai_rate_limited",
+                  "ai_unknown",
+                  "ai_output_invalid",
+                  "ai_output_truncated",
+                  "ai_provider_permanent",
+                  "ai_provider_transient",
+                  "ai_redaction_failed",
+                  "ai_timeout"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "retryable": {
+                "type": "boolean"
+              },
+              "correlationId": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

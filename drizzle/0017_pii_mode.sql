@@ -1,0 +1,2 @@
+ALTER TABLE "ai_requests" ADD COLUMN "personal_data" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "model_policies" ADD COLUMN "personal_data_mode" boolean DEFAULT false NOT NULL;

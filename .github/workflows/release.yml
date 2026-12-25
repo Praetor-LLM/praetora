@@ -1,0 +1,98 @@
+name: release
+
+# Publishes both images and a GitHub release for a version tag, after CI and a smoke test of the
+# exact images that are pushed. Protect `v*` tags and the `release` environment in the repository
+# settings: whoever can create a tag and approve the environment can publish.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/praetor-llm/praetora
+  REDACTOR_IMAGE: ghcr.io/praetor-llm/praetora-redactor
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: release
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Check that the tag matches package.json
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version $version in package.json"
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Build both images
+        run: |
+          labels=(--label "org.opencontainers.image.version=$VERSION" --label "org.opencontainers.image.revision=$GITHUB_SHA")
+          docker build "${labels[@]}" -t "$IMAGE:$VERSION" .
+          docker build "${labels[@]}" -t "$REDACTOR_IMAGE:$VERSION" docker/redactor
+
+      - name: Smoke test the built images
+        run: node scripts/smoke/run.mjs
+        env:
+          SMOKE_IMAGE: ${{ env.IMAGE }}:${{ env.VERSION }}
+          SMOKE_REDACTOR_IMAGE: ${{ env.REDACTOR_IMAGE }}:${{ env.VERSION }}
+
+      - name: Sign in to the registry
+        run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env:
+          TOKEN: ${{ github.token }}
+
+      - name: Refuse to replace a published version
+        run: |
+          for image in "$IMAGE" "$REDACTOR_IMAGE"; do
+            if docker manifest inspect "$image:$VERSION" > /dev/null 2>&1; then
+              echo "::error::$image:$VERSION is already published. Release a new version instead."
+              exit 1
+            fi
+          done
+
+      - name: Push the tested images
+        run: |
+          docker push "$IMAGE:$VERSION"
+          docker push "$REDACTOR_IMAGE:$VERSION"
+
+      - name: Create the GitHub release with the image digests
+        run: |
+          digest() { docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$1:$VERSION" | grep "^$1@"; }
+          main=$(digest "$IMAGE")
+          redactor=$(digest "$REDACTOR_IMAGE")
+          cat > "$RUNNER_TEMP/notes.md" <<EOF
+          See the [changelog]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md)
+          and the [upgrade guide]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/operations/upgrading.md).
+          Back up before you upgrade.
+
+          | Image (linux/amd64) | Digest |
+          | --- | --- |
+          | API, worker, migrations and console | \`$main\` |
+          | Optional redactor | \`$redactor\` |
+          EOF
+          prerelease=()
+          if [[ "$VERSION" == *-* ]]; then prerelease=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md" "${prerelease[@]}"
+        env:
+          GH_TOKEN: ${{ github.token }}

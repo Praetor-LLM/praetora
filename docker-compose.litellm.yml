@@ -1,0 +1,87 @@
+# Local LiteLLM proxy for Praetor LLM (ADR 0024, docs/litellm-adapter.md). Local development only.
+# Add it to the base file:
+#
+#   pnpm local:env      # creates .env with generated LiteLLM keys (once)
+#   pnpm litellm:up     # starts the proxy, then runs litellm-bootstrap once
+#
+# The proxy is LiteLLM's official image, pinned by digest, with docker/litellm/config.yaml
+# mounted: the same version and configuration as production. It has its own database and holds no provider keys: customers' keys arrive through the platform
+# API (POST /v1/credentials) and are stored encrypted with LITELLM_SALT_KEY.
+# Every key comes from .env; compose refuses to start without them.
+
+services:
+  litellm-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: litellm
+      POSTGRES_USER: litellm
+      POSTGRES_PASSWORD: local-dev-only
+    volumes:
+      - litellm-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U litellm -d litellm']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  litellm:
+    # Every copy of this pin must match (scripts/pinned-versions.test.mjs).
+    image: ghcr.io/berriai/litellm:v1.113.2@sha256:c4f105ce8091b5db83d35af2a6774002e446ee72b5969761be475cb9f096993a
+    command: ['--config', '/app/praetor-config.yaml', '--port', '4000']
+    volumes:
+      - ./docker/litellm/config.yaml:/app/praetor-config.yaml:ro
+    environment:
+      DATABASE_URL: postgresql://litellm:local-dev-only@litellm-db:5432/litellm
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?run `pnpm local:env` to generate LITELLM_MASTER_KEY in .env}
+      LITELLM_SALT_KEY: ${LITELLM_SALT_KEY:?run `pnpm local:env` to generate LITELLM_SALT_KEY in .env}
+      STORE_MODEL_IN_DB: 'True'
+      DISABLE_ADMIN_UI: 'True'
+    ports:
+      # Loopback only: the proxy is for this machine, never the network.
+      - '127.0.0.1:4000:4000'
+    depends_on:
+      litellm-db:
+        condition: service_healthy
+    healthcheck:
+      # The image has Python but no curl. Liveliness needs no key.
+      test:
+        [
+          'CMD',
+          'python',
+          '-c',
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness', timeout=3)",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      # First start applies LiteLLM's own database migrations.
+      start_period: 60s
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  # One-shot: creates the inference and provisioning keys from .env, then exits. Idempotent.
+  litellm-bootstrap:
+    image: ghcr.io/berriai/litellm:v1.113.2@sha256:c4f105ce8091b5db83d35af2a6774002e446ee72b5969761be475cb9f096993a
+    entrypoint: ['python', '/bootstrap/bootstrap-keys.py']
+    environment:
+      LITELLM_BASE_URL: http://litellm:4000
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?run `pnpm local:env`}
+      LITELLM_INFERENCE_API_KEY: ${LITELLM_INFERENCE_API_KEY:?run `pnpm local:env` to generate LITELLM_INFERENCE_API_KEY in .env}
+      LITELLM_PROVISIONING_API_KEY: ${LITELLM_PROVISIONING_API_KEY:?run `pnpm local:env` to generate LITELLM_PROVISIONING_API_KEY in .env}
+    volumes:
+      - ./docker/litellm/bootstrap-keys.py:/bootstrap/bootstrap-keys.py:ro
+    depends_on:
+      litellm:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    restart: 'no'
+
+volumes:
+  litellm-pg:
+    # Fixed name so `pnpm litellm:reset` removes exactly this volume.
+    name: praetor-litellm-pg

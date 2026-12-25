@@ -1,0 +1,13 @@
+# Praetor PII redactor sidecar (ADR 0029). Pinned; checked 2026-12-20. Upgrade deliberately and
+# rerun the tests (tests/test_app.py) with the image's models.
+presidio-analyzer==2.2.366
+spacy==3.8.21
+regex==2026.12.19
+tldextract==5.4.0
+fastapi==0.168.3
+starlette==1.11.2
+pydantic==2.14.4
+uvicorn==0.58.0
+pytesseract==0.3.13
+pypdfium2==5.15.2
+pillow==13.0.0

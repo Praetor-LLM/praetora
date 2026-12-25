@@ -1,0 +1,58 @@
+# Praetor LLM itself in containers: migrations, API, console and worker. Local development only.
+# Add it to the base file:
+#
+#   cp .env.example .env
+#   docker compose -f docker-compose.yml -f docker-compose.app.yml up -d --wait
+#
+# It uses the published image and serves the console on http://localhost:3000.
+# To add the LiteLLM proxy, see docker-compose.app.litellm.yml.
+# Contributors: `pnpm stack:up` builds the image from this checkout (docker-compose.build.yml).
+# For day-to-day development with hot reload, run the API on the host instead (pnpm start:dev).
+# Configuration comes from .env; the settings below only point the containers at each other.
+
+x-app: &app
+  image: ghcr.io/praetor-llm/praetora:${PRAETORA_VERSION:-0.1.0-rc.1}
+  env_file:
+    - path: .env
+      required: true
+  # The image defaults to production, which requires TLS cookies and real admin keys.
+  environment:
+    NODE_ENV: development
+    HOST: 0.0.0.0
+    DATABASE_URL: postgres://praetor_app:local-dev-only@postgres:5432/praetor
+    MIGRATION_DATABASE_URL: postgres://praetor_owner:local-dev-only@postgres:5432/praetor
+    # Used only when AI_GATEWAY=litellm.
+    LITELLM_BASE_URL: http://litellm:4000
+  security_opt:
+    - no-new-privileges:true
+
+services:
+  migrate:
+    <<: *app
+    command: ['node', 'dist/database/migrate.js']
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+
+  api:
+    <<: *app
+    command: ['node', 'dist/main.js']
+    ports:
+      # Loopback only.
+      - '127.0.0.1:3000:3000'
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  worker:
+    <<: *app
+    command: ['node', 'dist/worker.js']
+    # The image's health check probes the API port; the worker has none.
+    healthcheck:
+      disable: true
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped

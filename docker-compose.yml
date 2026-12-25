@@ -1,0 +1,28 @@
+# Local development dependencies. Credentials here are local-only placeholders.
+# This file is PostgreSQL only (pnpm db:up). Optional additions, combined with -f:
+#   docker-compose.litellm.yml  the LiteLLM proxy (pnpm litellm:up)
+#   docker-compose.app.yml      the API, console and worker in containers
+#   docker-compose.redactor.yml the personal-data redactor
+# See docs/local-walkthrough.md.
+services:
+  postgres:
+    # PostgreSQL 16 with pgvector available (ADR 0008/0013).
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: praetor
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: local-dev-only
+    ports:
+      # Loopback only: the database is for this machine, never the network.
+      - '127.0.0.1:5433:5432'
+    volumes:
+      - ./docker/postgres/init-roles.sql:/docker-entrypoint-initdb.d/10-init-roles.sql:ro
+      - praetor-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U postgres -d praetor']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  praetor-pg:

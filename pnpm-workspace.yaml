@@ -1,0 +1,18 @@
+# Dependency install scripts are denied unless explicitly allowed here (pnpm default is to block).
+# These packages ship prebuilt native binaries via optional dependencies; their postinstall
+# scripts only verify or re-download them and are not needed.
+allowBuilds:
+  '@swc/core': false
+  esbuild: false
+
+# Security overrides (remove once upstream ships the fix):
+# - multer: GHSA-q7qp-rjg7-q26m (DoS), fixed in 2.5.0. @nestjs/platform-express 12.2.0 pins 2.4.0.
+#   The platform does not accept multipart uploads, but the patched version is used anyway.
+overrides:
+  multer: 2.5.0
+  # Keep transitive fixes scoped to the affected dependency lines.
+  semver@7.8.5: 7.8.6
+  cross-spawn@7.0.6: 7.1.1
+  minimatch@10.2.6: 11.0.10
+  parse5@8.1.0: 8.1.1
+  esbuild@0.18.20: 0.25.12

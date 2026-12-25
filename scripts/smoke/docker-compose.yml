@@ -1,0 +1,42 @@
+# Overrides for scripts/smoke/run.mjs. The images are the ones under test; the provider is a stub.
+# Paths are relative to the repository root, because the first compose file is there.
+x-app: &app
+  image: ${SMOKE_IMAGE:-praetor-llm:local}
+  pull_policy: never
+
+services:
+  provider:
+    image: ${SMOKE_IMAGE:-praetor-llm:local}
+    pull_policy: never
+    command: ['node', '/provider.mjs']
+    volumes:
+      - ./scripts/smoke/provider.mjs:/provider.mjs:ro
+    ports:
+      - '127.0.0.1:4100:4100'
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:4100/received').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 2s
+      retries: 15
+  litellm:
+    environment:
+      OPENAI_BASE_URL: http://provider:4100/v1
+      OPENAI_API_BASE: http://provider:4100/v1
+      LITELLM_LOCAL_MODEL_COST_MAP: 'True'
+  redactor:
+    image: ${SMOKE_REDACTOR_IMAGE:-praetor-redactor:local}
+    pull_policy: never
+  migrate: *app
+  worker: *app
+  api: *app
+
+volumes:
+  litellm-pg:
+    # The local proxy's volume has a fixed name. This one is the test's own, so that cleaning up
+    # never deletes a developer's stored provider keys.
+    name: praetor-smoke-litellm-pg

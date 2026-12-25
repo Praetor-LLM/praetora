@@ -1,0 +1,6 @@
+# Builds the redactor from this checkout instead of using the published image. Add it after
+# docker-compose.redactor.yml. The first build downloads the language models (large).
+services:
+  redactor:
+    build: ./docker/redactor
+    image: praetor-redactor:local
